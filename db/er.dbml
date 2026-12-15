@@ -1,0 +1,259 @@
+// Информационная система библиотеки — ER-диаграмма для dbdiagram.io / dbdocs.io.
+// Источник истины по ограничениям — db/schema.sql.
+// Частичные уникальные индексы и CHECK-ограничения описаны в Note соответствующих таблиц.
+
+Table publishers {
+  publisher_id bigint [pk, increment]
+  name varchar(200) [not null, unique, note: 'Непустая строка']
+  city varchar(100)
+  website varchar(255) [note: 'NULL или http(s)-URL']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Издательства. Удаление запрещено (RESTRICT), если есть книги.'
+}
+
+Table authors {
+  author_id bigint [pk, increment]
+  last_name varchar(100) [not null]
+  first_name varchar(100) [not null]
+  middle_name varchar(100)
+  country varchar(100)
+  biography text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Авторы книг.'
+}
+
+Table categories {
+  category_id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  description text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Жанры и тематические категории. Удаление запрещено (RESTRICT), если есть книги.'
+}
+
+Table books {
+  book_id bigint [pk, increment]
+  title varchar(300) [not null]
+  subtitle varchar(300)
+  isbn varchar(20) [unique, note: 'NULL или 10–20 символов: цифры, X, дефис, пробел']
+  publication_year smallint [not null, note: 'CHECK 1400..2100']
+  language_code varchar(5) [not null, default: 'ru', note: 'CHECK ^[a-z]{2,3}$']
+  publisher_id bigint [not null]
+  category_id bigint [not null]
+  pages smallint [note: 'NULL или > 0']
+  description text
+  added_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Библиографические записи книг. Удаление книги с экземплярами запрещено (RESTRICT).'
+}
+
+Table book_authors {
+  book_id bigint [not null]
+  author_id bigint [not null]
+  author_order smallint [not null, default: 1, note: 'CHECK > 0; UNIQUE (book_id, author_order)']
+
+  indexes {
+    (book_id, author_id) [pk]
+    (book_id, author_order) [unique]
+  }
+
+  Note: 'M:N книга ↔ автор. При удалении книги связи удаляются (CASCADE); автора — RESTRICT.'
+}
+
+Table book_copies {
+  copy_id bigint [pk, increment]
+  book_id bigint [not null]
+  inventory_number varchar(30) [not null, unique]
+  barcode varchar(50) [not null, unique]
+  shelf_location varchar(100)
+  copy_condition varchar(20) [not null, default: 'good', note: 'new | good | worn | damaged']
+  status varchar(20) [not null, default: 'available', note: 'available | loaned | reserved | written_off | lost']
+  acquired_at date [not null, default: `CURRENT_DATE`]
+  replacement_price numeric(10,2) [not null, default: 0, note: 'CHECK >= 0']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Физические экземпляры. status — агрегированное состояние, меняется только процедурами/триггерами обслуживания.'
+}
+
+Table reader_categories {
+  reader_category_id bigint [pk, increment]
+  name varchar(50) [not null, unique]
+  max_active_loans smallint [not null, note: 'CHECK > 0']
+  loan_days smallint [not null, note: 'CHECK > 0']
+  daily_fine numeric(10,2) [not null, note: 'CHECK >= 0']
+  max_unpaid_fine numeric(10,2) [not null, default: 0, note: 'CHECK >= 0']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Категории читателей и правила обслуживания.'
+}
+
+Table readers {
+  reader_id bigint [pk, increment]
+  ticket_number varchar(20) [not null, unique]
+  last_name varchar(100) [not null]
+  first_name varchar(100) [not null]
+  middle_name varchar(100)
+  email varchar(255) [not null, unique, note: 'CHECK формат e-mail']
+  phone varchar(20) [note: 'CHECK допустимые символы']
+  birth_date date
+  reader_category_id bigint [not null]
+  registered_at date [not null, default: `CURRENT_DATE`]
+  status varchar(20) [not null, default: 'active', note: 'active | blocked | archived']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Читатели. Удаление запрещено (RESTRICT), если есть выдачи, брони или штрафы.'
+}
+
+Table employees {
+  employee_id bigint [pk, increment]
+  personnel_number varchar(20) [not null, unique]
+  last_name varchar(100) [not null]
+  first_name varchar(100) [not null]
+  middle_name varchar(100)
+  email varchar(255) [not null, unique]
+  position varchar(100) [not null]
+  hired_at date [not null, default: `CURRENT_DATE`]
+  dismissed_at date [note: 'NULL или >= hired_at']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Сотрудники: библиотекари, администраторы, методисты.'
+}
+
+Table loans {
+  loan_id bigint [pk, increment]
+  copy_id bigint [not null]
+  reader_id bigint [not null]
+  issued_by bigint [not null]
+  issued_at timestamptz [not null, default: `now()`]
+  due_at timestamptz [not null, note: 'CHECK due_at > issued_at']
+  status varchar(10) [not null, default: 'active', note: 'active | returned | lost']
+  notes text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    copy_id [unique, name: 'loans_one_active_per_copy_uq', note: 'Частичный уникальный индекс WHERE status = active — не более одной активной выдачи экземпляра']
+  }
+
+  Note: 'Выдачи. Удаление запрещено (RESTRICT) при наличии возврата или штрафа.'
+}
+
+Table loan_returns {
+  loan_id bigint [pk, note: 'PK и FK на loans.loan_id — связь 1:0..1']
+  returned_at timestamptz [not null, default: `now()`]
+  accepted_by bigint [not null]
+  return_condition varchar(20) [not null, note: 'good | worn | damaged']
+  comment text
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: 'Факт возврата. Одна выдача — не более одного возврата. Возврат без выдачи невозможен.'
+}
+
+Table reservations {
+  reservation_id bigint [pk, increment]
+  reader_id bigint [not null]
+  book_id bigint [not null]
+  status varchar(20) [not null, default: 'waiting', note: 'waiting | ready | fulfilled | cancelled | expired']
+  created_at timestamptz [not null, default: `now()`]
+  ready_at timestamptz [note: 'Обязательно для ready и fulfilled']
+  expires_at timestamptz [note: 'Обязательно для ready и fulfilled; > ready_at']
+  closed_at timestamptz [note: 'Обязательно для fulfilled, cancelled, expired']
+  ready_copy_id bigint [note: 'Обязательно для ready и fulfilled']
+  fulfilled_loan_id bigint [unique, note: 'Обязательно для fulfilled']
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Очередь броней. CHECK согласованности статуса и полей. Частичные уникальные индексы: одна активная бронь книги читателем (waiting/ready) и один экземпляр на ready-бронь.'
+}
+
+Table fines {
+  fine_id bigint [pk, increment]
+  reader_id bigint [not null]
+  loan_id bigint [note: 'NULL для штрафов без привязки к выдаче']
+  fine_type varchar(20) [not null, note: 'overdue | damage | loss | other']
+  amount numeric(10,2) [not null, note: 'CHECK > 0']
+  reason text [not null]
+  status varchar(20) [not null, default: 'unpaid', note: 'unpaid | paid | waived']
+  assessed_at timestamptz [not null, default: `now()`]
+  closed_at timestamptz [note: 'NULL для unpaid; иначе >= assessed_at']
+  processed_by bigint [note: 'NULL для unpaid; иначе сотрудник']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Штрафы. CHECK: paid/waived требуют closed_at и processed_by. Частичный уникальный индекс: один overdue-штраф на выдачу.'
+}
+
+Table user_accounts {
+  user_id bigint [pk, increment]
+  login varchar(100) [not null, unique]
+  password_hash varchar(255) [not null]
+  role varchar(20) [not null, note: 'reader | librarian | admin']
+  reader_id bigint [unique, note: 'Заполнен только для role = reader']
+  employee_id bigint [unique, note: 'Заполнен только для role = librarian/admin']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  last_login_at timestamptz
+
+  Note: 'Служебная таблица учётных записей. CHECK: reader ссылается на readers, librarian/admin — на employees.'
+}
+
+Table audit_log {
+  audit_id bigint [pk, increment]
+  entity_name varchar(100) [not null]
+  entity_id bigint
+  operation varchar(10) [not null, note: 'INSERT | UPDATE | DELETE']
+  changed_at timestamptz [not null, default: `now()`]
+  db_user varchar(63) [not null, default: `current_user`]
+  app_user_id bigint
+  transaction_id bigint [not null, default: `txid_current()`]
+  old_data jsonb
+  new_data jsonb
+
+  Note: 'Служебная таблица аудита. Без FK: история сохраняется после удаления сущностей.'
+}
+
+Table load_errors {
+  error_id bigint [pk, increment]
+  batch_id uuid [not null]
+  source_file text [not null]
+  row_number integer [not null, note: 'CHECK > 0']
+  entity_type varchar(50) [not null]
+  raw_data jsonb [not null]
+  error_message text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: 'Служебный журнал ошибок пакетной загрузки.'
+}
+
+// Связи многих к одному
+Ref: books.publisher_id > publishers.publisher_id
+Ref: books.category_id > categories.category_id
+Ref: book_authors.book_id > books.book_id
+Ref: book_authors.author_id > authors.author_id
+Ref: book_copies.book_id > books.book_id
+Ref: readers.reader_category_id > reader_categories.reader_category_id
+Ref: loans.copy_id > book_copies.copy_id
+Ref: loans.reader_id > readers.reader_id
+Ref: loans.issued_by > employees.employee_id
+Ref: loan_returns.accepted_by > employees.employee_id
+Ref: reservations.reader_id > readers.reader_id
+Ref: reservations.book_id > books.book_id
+Ref: reservations.ready_copy_id > book_copies.copy_id
+Ref: fines.reader_id > readers.reader_id
+Ref: fines.loan_id > loans.loan_id
+Ref: fines.processed_by > employees.employee_id
+
+// Связи один к одному (необязательные)
+Ref: loan_returns.loan_id - loans.loan_id
+Ref: reservations.fulfilled_loan_id - loans.loan_id
+Ref: user_accounts.reader_id - readers.reader_id
+Ref: user_accounts.employee_id - employees.employee_id
