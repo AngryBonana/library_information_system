@@ -13,9 +13,13 @@ BUSINESS_SQLSTATE_MAP: dict[str, tuple[int, str, str]] = {
     "LB007": (409, "copy_not_reserved_for_reader", "Экземпляр не закреплён за этим читателем"),
     "LB008": (409, "loan_not_active", "Выдача уже закрыта или неактивна"),
     "LB009": (409, "reservation_not_active", "Бронь уже закрыта или неактивна"),
+    "LB010": (409, "renewal_not_allowed", "Продление недоступно: лимит продлений или очередь на книгу"),
+    "LB011": (409, "reader_has_obligations", "У читателя есть невозвращённые книги или неоплаченные штрафы"),
+    "LB012": (409, "fine_not_unpaid", "Штраф уже оплачен или списан"),
 }
 
 STANDARD_SQLSTATE_MAP: dict[str, tuple[int, str, str]] = {
+    "P0002": (404, "not_found", "Объект не найден"),
     "23505": (409, "conflict", "Запись с такими уникальными данными уже существует"),
     "23503": (
         409,

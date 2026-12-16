@@ -69,6 +69,8 @@ pages = [
 ]
 if ui_helpers.is_staff(user):
     pages.append(st.Page("page_fund.py", title="Управление фондом", icon="🗂️"))
+    pages.append(st.Page("page_service.py", title="Обслуживание", icon="🔄"))
+    pages.append(st.Page("page_readers.py", title="Читатели", icon="👥"))
 
 navigation = st.navigation(pages, position="sidebar")
 navigation.run()

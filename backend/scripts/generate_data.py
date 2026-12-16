@@ -448,6 +448,8 @@ def generate(
     counts: dict[str, int] = {}
 
     with conn.cursor() as cur:
+        # Массовая вставка не пишется в аудит (действует только для владельца схемы).
+        cur.execute("SELECT set_config('app.skip_audit', 'on', true)")
         # ---------------- Издательства ----------------
         n_publishers = scaled(cfg["publishers"], scale, 5)
         publishers = []

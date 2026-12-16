@@ -20,7 +20,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
-SCHEMA_PATH = ROOT_DIR / "db" / "schema.sql"
+SCHEMA_PATH = ROOT_DIR / "db" / "schema_0001.sql"
 
 # Выдаётся роли приложения, если она создана (в Docker Compose создаётся
 # init-скриптом db/postgres/init/01-create-app-role.sh). Права владельца схемы

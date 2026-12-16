@@ -9,7 +9,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app.db.base import Base
-from app.models import auth, catalog  # noqa: F401  (регистрируют таблицы в metadata)
+from app.models import auth, catalog, circulation  # noqa: F401  (регистрируют таблицы в metadata)
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT_DIR / ".env")

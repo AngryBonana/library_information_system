@@ -4,6 +4,7 @@ from typing import Annotated
 import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
@@ -47,6 +48,9 @@ async def get_current_user(
             "Учётная запись не найдена или отключена",
             headers=unauthorized_headers,
         )
+
+    # Автор изменений для триггеров аудита (действует до конца транзакции).
+    await session.execute(select(func.set_config("app.user_id", str(user.user_id), True)))
 
     return CurrentUser(
         user_id=user.user_id,

@@ -96,6 +96,7 @@ Table reader_categories {
 }
 
 Table readers {
+  block_reason text
   reader_id bigint [pk, increment]
   ticket_number varchar(20) [not null, unique]
   last_name varchar(100) [not null]
@@ -130,6 +131,7 @@ Table employees {
 }
 
 Table loans {
+  renewed_count smallint [not null, default: 0]
   loan_id bigint [pk, increment]
   copy_id bigint [not null]
   reader_id bigint [not null]
@@ -257,3 +259,5 @@ Ref: loan_returns.loan_id - loans.loan_id
 Ref: reservations.fulfilled_loan_id - loans.loan_id
 Ref: user_accounts.reader_id - readers.reader_id
 Ref: user_accounts.employee_id - employees.employee_id
+
+// Миграция 0002: колонки loans.renewed_count и readers.block_reason.

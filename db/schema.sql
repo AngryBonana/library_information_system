@@ -189,6 +189,7 @@ CREATE TABLE readers (
     status             varchar(20) NOT NULL DEFAULT 'active',
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
+    block_reason       text,
     CONSTRAINT readers_pk PRIMARY KEY (reader_id),
     CONSTRAINT readers_ticket_number_uq UNIQUE (ticket_number),
     CONSTRAINT readers_email_uq UNIQUE (email),
@@ -247,6 +248,8 @@ CREATE TABLE loans (
     notes      text,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
+    renewed_count smallint NOT NULL DEFAULT 0,
+    CONSTRAINT loans_renewed_count_chk CHECK (renewed_count BETWEEN 0 AND 2),
     CONSTRAINT loans_pk PRIMARY KEY (loan_id),
     CONSTRAINT loans_status_chk CHECK (status IN ('active', 'returned', 'lost')),
     CONSTRAINT loans_due_at_chk CHECK (due_at > issued_at),
@@ -486,3 +489,10 @@ CREATE TABLE load_errors (
 );
 
 COMMENT ON TABLE load_errors IS 'Журнал отклонённых строк пакетной загрузки (batch loader)';
+
+-- ----------------------------------------------------------------------------
+-- Обслуживание (миграция 0002). Функции и триггеры: db/sql/0002_circulation.sql
+-- ----------------------------------------------------------------------------
+CREATE INDEX loans_reader_active_idx ON loans (reader_id) WHERE status = 'active';
+CREATE INDEX reservations_queue_idx ON reservations (book_id, created_at) WHERE status = 'waiting';
+CREATE INDEX fines_reader_unpaid_idx ON fines (reader_id) WHERE status = 'unpaid';

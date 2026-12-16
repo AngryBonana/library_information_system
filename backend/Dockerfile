@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Контекст сборки — корень репозитория (см. docker-compose.yml).
-# В образ попадают backend и db/schema.sql: миграция 0001 читает канонический DDL.
+# В образ попадают backend и SQL из db/, который читают миграции.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -23,7 +23,8 @@ COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY backend/run_dev.py ./
-COPY db/schema.sql /app/db/schema.sql
+COPY db/schema_0001.sql /app/db/schema_0001.sql
+COPY db/sql /app/db/sql
 
 EXPOSE 8000
 

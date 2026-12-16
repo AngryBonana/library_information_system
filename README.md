@@ -768,3 +768,39 @@ Compose/Dockerfile, тесты, README/TODO.
 - `db/schema.sql`, `db/er.dbml` — схема и ER-диаграмма.
 - `docs/examples/books.csv`, `docs/examples/copies.csv` — примеры для загрузчика.
 - Swagger UI запущенного API: <http://localhost:8000/docs>.
+
+## Обслуживание читателей (участник 2)
+
+Миграция `0002_circulation` добавляет `loans.renewed_count` и `readers.block_reason` с сохранением
+данных. SQL функций и триггеров: `db/sql/0002_circulation.sql`. Миграция `0001` теперь читает
+замороженный снимок `db/schema_0001.sql`; актуальная схема — `db/schema.sql` и `db/sql/`.
+
+Функции: `issue_loan`, `return_loan`, `mark_loan_lost`, `renew_loan`, `reserve_book`,
+`cancel_reservation`, `mark_reservation_ready`, `expire_reservations`, `write_off_copy`,
+`pay_fine`, `waive_fine`, `archive_reader`.
+
+Правила:
+
+- Штраф за просрочку: календарные дни (UTC) после `due_at` × `daily_fine` категории.
+- Готовая бронь хранится 3 дня; очередь обслуживается по времени создания.
+- Продление: не более 2 раз, без просрочки и без очереди на книгу.
+- Повреждённый экземпляр списывается; сумму ущерба задаёт библиотекарь.
+- Утрата: штраф на `replacement_price` плюс просрочка.
+
+Аудит: триггеры на `books`, `book_copies`, `readers`, `loans`, `reservations`, `fines` пишут в
+`audit_log`. API передаёт автора через `app.user_id`. Генератор отключает аудит на время загрузки
+(`app.skip_audit`, действует только для владельца таблиц).
+
+Права: приложение получает `EXECUTE` на бизнес-функции и `INSERT/UPDATE` на `readers`.
+Прямой записи в таблицы обслуживания и доступа к `audit_log` нет.
+
+API (только `librarian`/`admin`, префикс `/api/v1`):
+
+- `/reader-categories`, `/readers`, `/readers/{id}`
+- `/loans`, `/loans/{id}`, `/loans/{id}/return|renew|lost`, `/copies/{id}/write-off`
+- `/reservations`, `/reservations/expire`, `/reservations/{id}/cancel|ready|issue`
+- `/fines`, `/fines/{id}/pay|waive`
+
+Коды ошибок: `LB001`–`LB009` (см. выше), `LB010` продление недоступно, `LB011` у читателя есть
+книги или долги, `LB012` штраф уже закрыт, `P0002` объект не найден (404).
+Сценарий конкурентности: `docs/concurrency.md`.

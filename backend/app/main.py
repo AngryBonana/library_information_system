@@ -3,7 +3,19 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.routes import auth, authors, books, categories, copies, health, publishers
+from app.api.routes import (
+    auth,
+    authors,
+    books,
+    categories,
+    copies,
+    fines,
+    health,
+    loans,
+    publishers,
+    readers,
+    reservations,
+)
 from app.core.config import settings
 from app.core.exception_handlers import register_exception_handlers
 from app.db.session import engine
@@ -42,6 +54,10 @@ def create_app() -> FastAPI:
             {"name": "Каталог: категории", "description": "Жанры и тематические категории"},
             {"name": "Каталог: книги", "description": "Библиографические записи и поиск по каталогу"},
             {"name": "Каталог: экземпляры", "description": "Физические экземпляры библиотечного фонда"},
+            {"name": "Обслуживание: читатели", "description": "Читатели и их категории"},
+            {"name": "Обслуживание: выдачи", "description": "Выдача, возврат, продление, утрата"},
+            {"name": "Обслуживание: брони", "description": "Очередь бронирований"},
+            {"name": "Обслуживание: штрафы", "description": "Оплата и списание"},
         ],
     )
     register_exception_handlers(application)
@@ -53,6 +69,8 @@ def create_app() -> FastAPI:
     application.include_router(categories.router, prefix=settings.api_v1_prefix)
     application.include_router(books.router, prefix=settings.api_v1_prefix)
     application.include_router(copies.router, prefix=settings.api_v1_prefix)
+    for module in (readers, loans, reservations, fines):
+        application.include_router(module.router, prefix=settings.api_v1_prefix)
     return application
 
 
