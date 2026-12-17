@@ -27,9 +27,7 @@ def one(db, sql, *args):
 
 
 def issue(db, w, reader="r1", copy_id=None):
-    return one(
-        db, "SELECT issue_loan(%s, %s, %s)", copy_id or w["copy_id"], w[reader], w["employee_id"]
-    )
+    return one(db, "SELECT issue_loan(%s, %s, %s)", copy_id or w["copy_id"], w[reader], w["employee_id"])
 
 
 def add_copy(db, w, suffix):

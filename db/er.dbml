@@ -261,3 +261,130 @@ Ref: user_accounts.reader_id - readers.reader_id
 Ref: user_accounts.employee_id - employees.employee_id
 
 // Миграция 0002: колонки loans.renewed_count и readers.block_reason.
+
+// ---------------------------------------------------------------------------
+// Миграция 0003_analytics: представления, MV и индексы аналитики.
+// Полные SQL-определения и гранты — db/sql/0003_analytics.sql и
+// backend/alembic/versions/0003_analytics.py.
+// ---------------------------------------------------------------------------
+
+Table v_book_availability {
+  book_id bigint
+  title varchar(300)
+  isbn varchar(20)
+  publication_year smallint
+  language_code varchar(5)
+  publisher_id bigint
+  publisher_name varchar(200)
+  category_id bigint
+  category_name varchar(100)
+  authors text
+  copies_total integer
+  copies_available integer
+  copies_loaned integer
+  copies_reserved integer
+  copies_written_off integer
+  copies_lost integer
+
+  Note: 'VIEW: книга, авторы, издательство, категория и экземпляры по статусам. Без чувствительных полей.'
+}
+
+Table v_active_loan_details {
+  loan_id bigint
+  copy_id bigint
+  barcode varchar(50)
+  book_id bigint
+  book_title varchar(300)
+  reader_id bigint
+  reader_name text
+  ticket_number varchar(20)
+  issued_at timestamptz
+  due_at timestamptz
+  renewed_count smallint
+  days_overdue integer
+  is_overdue boolean
+
+  Note: 'VIEW: активные выдачи; days_overdue/is_overdue считаются по календарным суткам UTC.'
+}
+
+Table v_reader_debts {
+  reader_id bigint
+  ticket_number varchar(20)
+  reader_name text
+  reader_status varchar(20)
+  reader_category_id bigint
+  category_name varchar(50)
+  max_active_loans smallint
+  max_unpaid_fine numeric(10,2)
+  active_loans integer
+  overdue_loans integer
+  unpaid_fines_total numeric(10,2)
+  exceeds_unpaid_limit boolean
+  has_unpaid_fines boolean
+
+  Note: 'VIEW: читатель, активные/просроченные выдачи, сумма неоплаченных штрафов и превышение лимита.'
+}
+
+Table v_reservation_queue {
+  reservation_id bigint
+  book_id bigint
+  book_title varchar(300)
+  reader_id bigint
+  reader_name text
+  ticket_number varchar(20)
+  reader_status varchar(20)
+  status varchar(20)
+  created_at timestamptz
+  ready_at timestamptz
+  expires_at timestamptz
+  closed_at timestamptz
+  ready_copy_id bigint
+  fulfilled_loan_id bigint
+  queue_position integer
+  wait_days integer
+
+  Note: 'VIEW: брони, позиция waiting-брони в очереди книги и время ожидания в днях.'
+}
+
+Table mv_popular_books {
+  book_id bigint
+  title varchar(300)
+  authors text
+  category_name varchar(100)
+  publisher_name varchar(200)
+  total_loans bigint
+  loans_last_90_days bigint
+  last_loan_at timestamptz
+  active_loans bigint
+
+  indexes {
+    book_id [unique, name: 'mv_popular_books_book_uq']
+    (total_loans, book_id) [name: 'mv_popular_books_total_loans_idx']
+  }
+
+  Note: 'MATERIALIZED VIEW: рейтинг книг по выдачам; обновляется refresh_analytics() / scripts.refresh_analytics.py (CONCURRENTLY).'
+}
+
+Table mv_library_monthly_stats {
+  month date
+  loans_issued bigint
+  loans_returned bigint
+  loans_lost bigint
+  fines_assessed_count bigint
+  fines_assessed_amount numeric(12,2)
+  fines_closed_amount numeric(12,2)
+
+  indexes {
+    month [unique, name: 'mv_library_monthly_stats_month_uq']
+  }
+
+  Note: 'MATERIALIZED VIEW: помесячная динамика выдач, возвратов, утрат и штрафов (месяцы UTC).'
+}
+
+// Индексы 0003 (22 шт.): books(publisher_id/category_id), book_authors(author_id),
+// book_copies(book_id,status), readers(category/status), loans(reader_id+issued_at,
+// частичный active+due_at, copy_id, issued_at), loan_returns(returned_at),
+// reservations(book_id/status, reader_id/status), fines(reader/status, status+assessed_at,
+// loan_id), audit_log(entity_name+entity_id+changed_at, changed_at, app_user_id+changed_at),
+// а также индексы MV выше. Функции: refresh_analytics(), get_audit_log(...),
+// count_audit_log(...), set_account_password(bigint, text) — SECURITY DEFINER.

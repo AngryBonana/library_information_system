@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import streamlit as st
-
 from api_client import ApiError
 
 ROLE_LABELS = {
@@ -45,6 +44,14 @@ def current_user() -> dict[str, Any] | None:
 
 def is_staff(user: dict[str, Any] | None) -> bool:
     return bool(user and user.get("role") in ("librarian", "admin"))
+
+
+def is_admin(user: dict[str, Any] | None) -> bool:
+    return bool(user and user.get("role") == "admin")
+
+
+def is_reader(user: dict[str, Any] | None) -> bool:
+    return bool(user and user.get("role") == "reader")
 
 
 def role_label(role: str) -> str:

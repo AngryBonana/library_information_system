@@ -70,5 +70,15 @@ def require_roles(*roles: str) -> Callable:
     return dependency
 
 
+async def require_reader(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> CurrentUser:
+    if current_user.role != "reader" or current_user.reader_id is None:
+        raise ApiError(403, "forbidden", "Раздел доступен только читателям библиотеки")
+    return current_user
+
+
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
 StaffUser = Annotated[CurrentUser, Depends(require_roles("librarian", "admin"))]
+AdminUser = Annotated[CurrentUser, Depends(require_roles("admin"))]
+ReaderUser = Annotated[CurrentUser, Depends(require_reader)]
