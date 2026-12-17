@@ -78,6 +78,12 @@ Streamlit, uv, pytest, ruff, Docker Compose.
    `LIBRARY_APP_PASSWORD`, `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `JWT_SECRET`.
    Внутри Compose хосты — `db`, `api`, `ui`; UI получает `API_BASE_URL=http://api:8000`.
 
+   Если порт `5432` на хосте уже занят локальной PostgreSQL, задайте в `.env`, например,
+   `POSTGRES_PORT=5433`. Корневые DSN из `.env` при этом должны указывать на `db:5432`
+   (локальные `localhost`/`library_dev` для Compose не подходят). Удобно держать отдельный
+   gitignored-файл (например, `.env.docker`) и передавать его явно:
+   `docker compose --env-file .env.docker up -d --build`.
+
 2. Соберите и запустите сервисы:
 
    ```bash
@@ -912,16 +918,19 @@ PL/pgSQL-функции/триггеры, аудит шести сущносте
 - UI проверен через `streamlit.testing.v1.AppTest` (Streamlit 1.68, Python 3.12) против
   локального API — сценарии входа, ролей reader/staff/admin, каталога, фонда, кабинета,
   отчётов, администрирования и смены пароля проходят без исключений;
+- Docker Compose end-to-end (Docker Engine 28.1.1, Compose v2.35.1, хост-порт БД 5433 из-за
+  локальной PostgreSQL на 5432): `up -d --build`, `db` healthy, `migrate` выполнил
+  `0001`–`0003`, `api` healthy (`/health` → `{"status":"ok","database":"ok"}`), `ui` отвечает;
+  demo-данные сгенерированы через `migrate` (3698 записей), MV обновлены (250 и 7 строк);
+  smoke API (`/auth/login` для admin и reader, `/reports/*`, `/admin/*`, `/cabinet/*`, `/books`)
+  и вход в UI (`http://localhost:8501`, страница отчётов) прошли без ошибок;
 - `docker compose --env-file .env.example config` завершается успешно и выдаёт валидную
   конфигурацию.
 
 Известные ограничения:
 
-- Docker-демон в среде разработки не был запущен, поэтому `docker compose up --build` и
-  работа контейнеров end-to-end локально **не выполнялись** — проверена только конфигурация
-  Compose; это первый пункт для проверки на машине с Docker.
-- Автоматические UI-тесты в репозитории отсутствуют; есть только временные smoke-сценарии
-  AppTest.
+- Автоматические UI-сценарии `AppTest` не перенесены в репозиторий; в репозитории только
+  временные smoke-сценарии AppTest и ручная Docker-проверка UI.
 - Материализованные представления показывают состояние на момент последнего `REFRESH`;
   после массовых изменений данных запускайте `scripts.refresh_analytics` или
   `POST /api/v1/reports/refresh` (admin).

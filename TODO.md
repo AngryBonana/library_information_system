@@ -72,10 +72,12 @@
 
 ### Осталось по срезу участника 1 (небольшие задачи / проверки)
 
-- [ ] При наличии Docker-демона выполнить `docker compose up -d --build`, сгенерировать
-      demo-данные через `migrate` и вручную проверить UI, API `/docs`, `/health`,
-      загрузчик с `/app/docs/examples/*.csv`. (В среде разработки Docker-демон не был
-      запущен — проверена только команда `docker compose config`.)
+- [x] Docker end-to-end: `docker compose --env-file .env.docker up -d --build` (хост-порт БД
+      5433, чтобы не конфликтовать с локальной PostgreSQL на 5432); `db` healthy, `migrate`
+      применил `0001`–`0003`, `api` healthy (`/health`), `ui` доступен на `:8501`; demo-данные
+      (3698 записей) и MV (250/7 строк) сгенерированы через `migrate`; smoke API (`auth/login`
+      для admin/reader, `/reports/*`, `/admin/*`, `/cabinet/*`, `/books`) и вход/страница
+      отчётов в UI прошли без ошибок. Загрузчик с примерами CSV проверен локально.
 - [x] После изменений участника 2 (триггеры/процедуры/новая миграция) прогнать
       `scripts.generate_data --profile demo --reset` и `--profile perf --reset` на отдельных
       БД и убедиться, что генератор/загрузчик совместимы с триггерами (аудит отключается
@@ -332,8 +334,8 @@
       проверки в тесты. Убедиться, что секретов нет в коде/истории, `.env` игнорируется.
 - [x] Финальная проверка: все 52 теста и `ruff` зелёные, demo-профиль и примеры загрузчика
       работают, perf-профиль и `EXPLAIN`-отчёт воспроизводимы, `docker compose config`
-      валиден. `docker compose up -d --build` + smoke-проверка UI/API не выполнялись:
-      Docker-демон в среде разработки не запущен (проверена только конфигурация Compose).
+      валиден, `docker compose up -d --build` и smoke-проверка API/UI в Docker Compose
+      пройдены (БД на порту 5433, все сервисы здоровы).
 - [x] Обновлены `README.md` (аналитика, отчёты, права, UI, CI, ограничения), `TODO.md`,
       `db/schema.sql`, `db/er.dbml`, `.env.example`; итоговые материалы — раздел
       «Аналитика, отчёты и администрирование (участник 3)» в README,
@@ -365,5 +367,5 @@
 | Минимальные права роли БД | P1 + P2/P3 | ✅ `library_app`: без DDL/владения, `audit_log`/`load_errors` и прямого `UPDATE(password_hash)`; проверки в тестах |
 | Отсутствие секретов в коде | P1 | ✅ `.env.example`, `.gitignore`, секреты только в окружении/CI |
 | Автоматические тесты | P1 + P2/P3 | ✅ 52 интеграционных теста на PostgreSQL 18 |
-| Docker Compose | P1 | ✅ конфигурация валидна (`docker compose config`); ⏳ end-to-end `up` на машине с Docker |
+| Docker Compose | P1 | ✅ `up -d --build` end-to-end: `db`/`api` healthy, `migrate` `0001`–`0003`, demo-данные и MV, smoke API/UI пройден |
 | UI на Streamlit только через HTTP, JWT в `st.session_state` | P1 + P2/P3 | ✅ каталог, фонд, обслуживание, читатели, кабинет, отчёты, админка; ролевая навигация, AppTest smoke |
