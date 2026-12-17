@@ -11,6 +11,22 @@ from app.db.base import Base
 TZ = DateTime(timezone=True)
 
 
+class Employee(Base):
+    __tablename__ = "employees"
+
+    employee_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    personnel_number: Mapped[str] = mapped_column(String(20))
+    last_name: Mapped[str] = mapped_column(String(100))
+    first_name: Mapped[str] = mapped_column(String(100))
+    middle_name: Mapped[str | None] = mapped_column(String(100))
+    email: Mapped[str] = mapped_column(String(255))
+    position: Mapped[str] = mapped_column(String(100))
+    hired_at: Mapped[date] = mapped_column(Date, server_default=func.current_date())
+    dismissed_at: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+
+
 class ReaderCategory(Base):
     __tablename__ = "reader_categories"
 

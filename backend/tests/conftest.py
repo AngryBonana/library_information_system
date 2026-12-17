@@ -115,6 +115,8 @@ def clean_tables(prepare_database: Any) -> Iterator[None]:
 
     with psycopg.connect(normalize_dsn(TEST_MIGRATION_URL), autocommit=True) as conn:
         conn.execute(f"TRUNCATE TABLE {', '.join(ALL_TABLES)} RESTART IDENTITY CASCADE")
+        conn.execute("REFRESH MATERIALIZED VIEW public.mv_popular_books")
+        conn.execute("REFRESH MATERIALIZED VIEW public.mv_library_monthly_stats")
     yield
 
 

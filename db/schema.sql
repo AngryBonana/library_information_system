@@ -496,3 +496,50 @@ COMMENT ON TABLE load_errors IS 'Журнал отклонённых строк 
 CREATE INDEX loans_reader_active_idx ON loans (reader_id) WHERE status = 'active';
 CREATE INDEX reservations_queue_idx ON reservations (book_id, created_at) WHERE status = 'waiting';
 CREATE INDEX fines_reader_unpaid_idx ON fines (reader_id) WHERE status = 'unpaid';
+
+-- ----------------------------------------------------------------------------
+-- Аналитика (миграция 0003_analytics). Полные определения представлений, MV и
+-- функций — в db/sql/0003_analytics.sql; GRANT/REVOKE роли library_app — в
+-- backend/alembic/versions/0003_analytics.py.
+-- ----------------------------------------------------------------------------
+
+-- Индексы под отчёты, фильтры API и внешние ключи.
+CREATE INDEX books_publisher_id_idx ON books (publisher_id);
+CREATE INDEX books_category_id_idx ON books (category_id);
+CREATE INDEX book_authors_author_id_idx ON book_authors (author_id);
+CREATE INDEX book_copies_book_status_idx ON book_copies (book_id, status);
+CREATE INDEX readers_category_idx ON readers (reader_category_id);
+CREATE INDEX readers_status_category_idx ON readers (status, reader_category_id);
+CREATE INDEX loans_reader_history_idx ON loans (reader_id, issued_at DESC);
+CREATE INDEX loans_status_due_idx ON loans (status, due_at) WHERE status = 'active';
+CREATE INDEX loans_copy_id_idx ON loans (copy_id);
+CREATE INDEX loans_issued_at_idx ON loans (issued_at);
+CREATE INDEX loan_returns_returned_at_idx ON loan_returns (returned_at);
+CREATE INDEX reservations_book_status_idx ON reservations (book_id, status);
+CREATE INDEX reservations_reader_status_idx ON reservations (reader_id, status);
+CREATE INDEX fines_reader_status_idx ON fines (reader_id, status);
+CREATE INDEX fines_status_assessed_idx ON fines (status, assessed_at);
+CREATE INDEX fines_loan_id_idx ON fines (loan_id);
+CREATE INDEX audit_log_entity_idx ON audit_log (entity_name, entity_id, changed_at DESC);
+CREATE INDEX audit_log_changed_at_idx ON audit_log (changed_at DESC);
+CREATE INDEX audit_log_app_user_idx ON audit_log (app_user_id, changed_at DESC);
+
+-- Обычные представления (без password_hash и чувствительных полей):
+--   v_book_availability  — книга, авторы, издательство, категория и экземпляры по статусам;
+--   v_active_loan_details — активные выдачи, срок, days_overdue, is_overdue (UTC);
+--   v_reader_debts        — активные/просроченные выдачи и неоплаченные штрафы читателя;
+--   v_reservation_queue   — брони, позиция waiting-брони и время ожидания.
+--
+-- Материализованные представления (обновление: refresh_analytics() или
+-- scripts.refresh_analytics.py, REFRESH MATERIALIZED VIEW CONCURRENTLY):
+--   mv_popular_books          — рейтинг книг по выдачам (всего/90 дней/активные),
+--                               уникальный индекс mv_popular_books_book_uq (book_id),
+--                               индекс mv_popular_books_total_loans_idx (total_loans DESC, book_id);
+--   mv_library_monthly_stats  — помесячные выдачи, возвраты, утраты и штрафы,
+--                               уникальный индекс mv_library_monthly_stats_month_uq (month).
+
+-- SECURITY DEFINER функции (фиксированный search_path = public, pg_temp):
+--   refresh_analytics() — обновляет оба MV через CONCURRENTLY, возвращает timestamptz;
+--   get_audit_log(...)  — чтение audit_log для admin-API с фильтрами и пагинацией;
+--   count_audit_log(...) — общее число записей audit_log по тем же фильтрам;
+--   set_account_password(bigint, text) — смена/сброс Argon2-хеша без UPDATE(password_hash).

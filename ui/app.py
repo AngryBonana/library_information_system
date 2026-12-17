@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import api_client as api
 import streamlit as st
-
 import ui_helpers
-from api_client import ApiError, login
+from api_client import ApiError
 
 st.set_page_config(
     page_title="Информационная система библиотеки",
@@ -31,7 +31,7 @@ def render_login() -> None:
                 st.warning("Введите логин и пароль.")
             else:
                 try:
-                    data = login(login_value.strip(), password)
+                    data = api.login(login_value.strip(), password)
                 except ApiError as exc:
                     ui_helpers.show_api_error(exc)
                 else:
@@ -63,14 +63,39 @@ with st.sidebar:
         st.session_state["auth_token"] = None
         st.session_state["auth_user"] = None
         st.rerun()
+    with st.expander("Сменить пароль"), st.form("change_password_form"):
+        current_password = st.text_input("Текущий пароль", type="password")
+        new_password = st.text_input("Новый пароль", type="password")
+        if st.form_submit_button("Сменить пароль", use_container_width=True):
+            if not current_password or not new_password:
+                st.warning("Введите текущий и новый пароль.")
+            else:
+                try:
+                    api.post(
+                        "/api/v1/auth/password",
+                        {
+                            "current_password": current_password,
+                            "new_password": new_password,
+                        },
+                        token=ui_helpers.current_token(),
+                    )
+                except ApiError as exc:
+                    ui_helpers.show_api_error(exc)
+                else:
+                    st.success("Пароль изменён.")
 
 pages = [
     st.Page("page_catalog.py", title="Каталог книг", icon="📚", default=True),
 ]
+if ui_helpers.is_reader(user):
+    pages.append(st.Page("page_cabinet.py", title="Личный кабинет", icon="👤"))
 if ui_helpers.is_staff(user):
     pages.append(st.Page("page_fund.py", title="Управление фондом", icon="🗂️"))
     pages.append(st.Page("page_service.py", title="Обслуживание", icon="🔄"))
     pages.append(st.Page("page_readers.py", title="Читатели", icon="👥"))
+    pages.append(st.Page("page_reports.py", title="Отчёты и аналитика", icon="📊"))
+if ui_helpers.is_admin(user):
+    pages.append(st.Page("page_admin.py", title="Администрирование", icon="🛠️"))
 
 navigation = st.navigation(pages, position="sidebar")
 navigation.run()

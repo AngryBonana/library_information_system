@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.routes import (
+    admin,
     auth,
     authors,
     books,
+    cabinet,
     categories,
     copies,
     fines,
@@ -14,6 +16,7 @@ from app.api.routes import (
     loans,
     publishers,
     readers,
+    reports,
     reservations,
 )
 from app.core.config import settings
@@ -25,7 +28,10 @@ REST API информационной системы библиотеки.
 
 - Каталог книг и справочников, физический фонд экземпляров.
 - Аутентификация по JWT, роли: `reader`, `librarian`, `admin`.
-- Изменение каталога доступно ролям `librarian` и `admin`.
+- Изменение каталога и обслуживание доступно ролям `librarian` и `admin`.
+- Читательский кабинет (`/cabinet/*`) — только собственные данные читателя.
+- Отчёты (`/reports/*`) — чтение представлений/MV; обновление MV — только `admin`.
+- Администрирование (`/admin/*`) — сотрудники, учётные записи и журнал аудита, только `admin`.
 
 Единый формат ошибок: `{"error": {"code": "...", "message": "...", "details": ...}}`.
 """
@@ -58,6 +64,12 @@ def create_app() -> FastAPI:
             {"name": "Обслуживание: выдачи", "description": "Выдача, возврат, продление, утрата"},
             {"name": "Обслуживание: брони", "description": "Очередь бронирований"},
             {"name": "Обслуживание: штрафы", "description": "Оплата и списание"},
+            {"name": "Кабинет читателя", "description": "Профиль, выдачи, брони и штрафы читателя"},
+            {"name": "Отчёты", "description": "Аналитические отчёты по представлениям и MV"},
+            {
+                "name": "Администрирование",
+                "description": "Сотрудники, учётные записи и журнал аудита (admin)",
+            },
         ],
     )
     register_exception_handlers(application)
@@ -69,7 +81,7 @@ def create_app() -> FastAPI:
     application.include_router(categories.router, prefix=settings.api_v1_prefix)
     application.include_router(books.router, prefix=settings.api_v1_prefix)
     application.include_router(copies.router, prefix=settings.api_v1_prefix)
-    for module in (readers, loans, reservations, fines):
+    for module in (readers, loans, reservations, fines, cabinet, reports, admin):
         application.include_router(module.router, prefix=settings.api_v1_prefix)
     return application
 
