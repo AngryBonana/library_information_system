@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend (PostgreSQL 18, pytest, ruff)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: library_test
+          POSTGRES_USER: library_owner
+          POSTGRES_PASSWORD: ci_owner_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U library_owner -d library_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_PASSWORD: ci_owner_password
+      LIBRARY_APP_USER: library_app
+      LIBRARY_APP_PASSWORD: ci_app_password
+      MIGRATION_DATABASE_URL: postgresql+psycopg://library_owner:ci_owner_password@localhost:5432/library_test
+      DATABASE_URL: postgresql+psycopg://library_app:ci_app_password@localhost:5432/library_test
+      TEST_MIGRATION_URL: postgresql+psycopg://library_owner:ci_owner_password@localhost:5432/library_test
+      TEST_DATABASE_URL: postgresql+psycopg://library_app:ci_app_password@localhost:5432/library_test
+      JWT_SECRET: ci-secret-key-at-least-32-characters-long
+      DEMO_PASSWORD: ci-demo-password
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # Init-скрипт образа выполняется только при первом старте контейнера,
+      # поэтому runtime-роль создаём явным шагом до миграций.
+      - name: Create library_app role
+        run: |
+          PGPASSWORD="$POSTGRES_PASSWORD" psql -h localhost -U library_owner -d library_test \
+            -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE ${LIBRARY_APP_USER} LOGIN PASSWORD '${LIBRARY_APP_PASSWORD}';"
+
+      - name: Apply Alembic migrations
+        run: uv run alembic upgrade head
+
+      - name: Ruff format check
+        run: uv run ruff format --check app alembic scripts tests run_dev.py
+
+      - name: Ruff lint
+        run: uv run ruff check app alembic scripts tests run_dev.py
+
+      - name: Pytest
+        run: uv run pytest -q

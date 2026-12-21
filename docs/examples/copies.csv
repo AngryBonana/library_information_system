@@ -1,0 +1,6 @@
+book_id,inventory_number,barcode,shelf_location,copy_condition,acquired_at,replacement_price
+1,LOAD-2026-0001,LOADBC-2026-0001,"Абонемент, стеллаж 1",good,2026-01-15,750.00
+1,LOAD-2026-0002,LOADBC-2026-0002,"Абонемент, стеллаж 1",new,2026-02-01,750.00
+2,LOAD-2026-0003,LOADBC-2026-0003,"Читальный зал, стеллаж 1",worn,2025-11-20,540.50
+999999,LOAD-2026-0004,LOADBC-2026-0004,"Абонемент, стеллаж 2",good,2026-03-10,600.00
+2,LOAD-2026-0003,LOADBC-2026-0005,"Абонемент, стеллаж 2",damaged,2026-03-11,400.00

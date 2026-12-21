@@ -1,0 +1,28 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.venv
+**/venv
+**/*.egg-info
+*.log
+
+# В образ backend не нужны: UI собирается отдельно, документация монтируется
+# в сервис migrate, ER-диаграмма и init-скрипты БД используются только базой.
+ui
+docs
+db/postgres
+db/er.dbml
+data
